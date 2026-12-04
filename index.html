@@ -1,0 +1,442 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CodeCraft AI - 万能分数電卓</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/mathjs/11.8.0/math.js"></script>
+    <style>
+        body { font-family: sans-serif; background-color: #eef2f5; display: flex; justify-content: center; align-items: center; min-height: 100vh; margin: 0; }
+        
+        .main-container { display: flex; gap: 15px; position: relative; }
+
+        /* 条件エリア */
+        .condition-card { background: #fff; padding: 20px; border-radius: 20px; box-shadow: 0 10px 30px rgba(0,0,0,0.1); width: 220px; display: flex; flex-direction: column; }
+        .condition-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; font-weight: bold; color: #333; }
+        .condition-list { flex-grow: 1; overflow-y: auto; max-height: 300px; display: flex; flex-direction: column; gap: 8px; margin-bottom: 10px; }
+        .condition-item { display: flex; justify-content: space-between; align-items: center; background: #f8f9fa; padding: 8px 12px; border-radius: 8px; border: 1px solid #ddd; }
+        .condition-item input { border: none; background: transparent; font-size: 1rem; width: 120px; outline: none; }
+        
+        .btn-small { padding: 5px 10px; font-size: 0.9rem; border: none; border-radius: 6px; cursor: pointer; }
+        .btn-add { background: #1a73e8; color: white; }
+        .btn-del { background: #fce8e6; color: #d93025; }
+
+        /* 電卓カード */
+        .calc-card { background: #fff; padding: 20px; border-radius: 20px; box-shadow: 0 10px 30px rgba(0,0,0,0.1); width: 350px; position: relative; }
+        
+        .top-tools { display: flex; justify-content: flex-end; gap: 5px; margin-bottom: 10px; }
+        .tool-btn { background: #f1f3f4; border: none; padding: 5px 10px; border-radius: 6px; font-size: 0.8rem; cursor: pointer; color: #555; }
+        .tool-btn:hover { background: #e2e6ea; }
+
+        .display { width: 100%; margin-bottom: 15px; }
+        #userInput { width: 100%; padding: 15px; font-size: 1.5rem; border: 2px solid #ddd; border-radius: 10px; box-sizing: border-box; text-align: right; margin-bottom: 5px; outline: none; }
+        #userInput:focus { border-color: #1a73e8; }
+        
+        #resultDisplay { min-height: 40px; text-align: right; font-size: 1.2rem; color: #1a73e8; font-weight: bold; padding: 5px; word-break: break-all; border-top: 1px dashed #eee; }
+        
+        /* 拡張ボタンエリア */
+        .sub-grid { display: none; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 8px; }
+        .sub-grid.active { display: grid; }
+        .sub-grid button { padding: 8px; font-size: 0.9rem; background: #e8f0fe; color: #1967d2; border: none; border-radius: 6px; cursor: pointer; transition: 0.2s; }
+        .sub-grid button:hover { background: #d2e3fc; }
+
+        .grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+        button { padding: 15px; font-size: 1.1rem; border: none; border-radius: 10px; background: #f8f9fa; cursor: pointer; transition: 0.2s; }
+        button:hover { background: #e2e6ea; }
+        button:active { transform: scale(0.95); }
+        
+        /* 特殊ボタンの色分け */
+        .btn-op { background: #f1f3f4; color: #1a73e8; font-weight: bold; }
+        .btn-action { background: #1a73e8; color: white; }
+        .btn-action:hover { background: #1557b0; }
+        .btn-clear { background: #fce8e6; color: #d93025; }
+        .btn-special { background: #e8f0fe; color: #1967d2; font-size: 0.9rem; }
+        .btn-mode { background: #f1f3f4; color: #333; font-size: 0.85rem; font-weight: bold; }
+        .btn-mode.active-mode { background: #1a73e8; color: white; }
+
+        /* 履歴モーダル */
+        #historyModal { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.4); justify-content: center; align-items: center; z-index: 100; }
+        .modal-content { background: white; padding: 20px; border-radius: 12px; width: 300px; max-height: 400px; overflow-y: auto; }
+        .modal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; font-weight: bold; }
+        .history-item { padding: 8px; border-bottom: 1px solid #eee; font-size: 0.9rem; color: #333; }
+    </style>
+</head>
+<body>
+
+<div class="main-container">
+    <!-- 条件エリア -->
+    <div class="condition-card">
+        <div class="condition-header">
+            <span>条件</span>
+            <button class="btn-small btn-add" onclick="addCondition()">＋</button>
+        </div>
+        <div class="condition-list" id="conditionList"></div>
+    </div>
+
+    <!-- 電卓本体 -->
+    <div class="calc-card">
+        <div class="top-tools">
+            <button class="tool-btn" onclick="toggleHistory()">履歴</button>
+        </div>
+
+        <div class="display">
+            <input type="text" id="userInput" placeholder="" oninput="saveData()">
+            <div id="resultDisplay"></div>
+        </div>
+
+        <!-- 方程式モード用パネル -->
+        <div id="eqPanel" class="sub-grid">
+            <button onclick="append('x')">x</button>
+            <button onclick="append('y')">y</button>
+            <button onclick="append('=')">=</button>
+        </div>
+
+        <!-- 時間モード用パネル -->
+        <div id="timePanel" class="sub-grid">
+            <button onclick="append('時')">時</button>
+            <button onclick="append('分')">分</button>
+            <button onclick="append('秒')">秒</button>
+        </div>
+
+        <div class="grid">
+            <!-- 1行目 -->
+            <button class="btn-clear" onclick="clearAll()">AC</button>
+            <button class="btn-clear" onclick="backspace()">C</button>
+            <button class="btn-special" onclick="append('%')">%</button>
+            <button class="btn-op" onclick="append('/')">÷</button>
+
+            <!-- 2行目 -->
+            <button onclick="append('7')">7</button>
+            <button onclick="append('8')">8</button>
+            <button onclick="append('9')">9</button>
+            <button class="btn-op" onclick="append('*')">×</button>
+
+            <!-- 3行目 -->
+            <button onclick="append('4')">4</button>
+            <button onclick="append('5')">5</button>
+            <button onclick="append('6')">6</button>
+            <button class="btn-op" onclick="append('-')">-</button>
+
+            <!-- 4行目 -->
+            <button onclick="append('1')">1</button>
+            <button onclick="append('2')">2</button>
+            <button onclick="append('3')">3</button>
+            <button class="btn-op" onclick="append('+')">+</button>
+
+            <!-- 5行目 -->
+            <button onclick="append('0')">0</button>
+            <button onclick="append('.')">.</button>
+            <button class="btn-special" id="fracBtn" onclick="handleFractionStep()">分数</button>
+            <button class="btn-op" onclick="append('=')">=</button>
+
+            <!-- 6行目: ← → ボタン -->
+            <button class="btn-special" onclick="moveCursor(-1)">←</button>
+            <button class="btn-special" onclick="moveCursor(1)">→</button>
+            <!-- 計算ボタン -->
+            <button class="btn-action" style="grid-column: span 2;" onclick="calculate()">計算</button>
+
+            <!-- 7行目: モード切り替えハーフボタン -->
+            <button class="btn-mode" id="eqModeBtn" style="grid-column: span 2;" onclick="toggleMode('eq')">方程式</button>
+            <button class="btn-mode" id="timeModeBtn" style="grid-column: span 2;" onclick="toggleMode('time')">時間</button>
+        </div>
+    </div>
+</div>
+
+<!-- 履歴モーダル -->
+<div id="historyModal" onclick="toggleHistory()">
+    <div class="modal-content" onclick="event.stopPropagation()">
+        <div class="modal-header">
+            <span>計算履歴</span>
+            <button class="btn-small btn-del" onclick="clearHistory()">クリア</button>
+        </div>
+        <div id="historyList">
+            <div class="history-item" style="color:#888; text-align:center;">履歴はありません</div>
+        </div>
+    </div>
+</div>
+
+<script>
+    const inputField = document.getElementById('userInput');
+    const resultField = document.getElementById('resultDisplay');
+    const conditionList = document.getElementById('conditionList');
+    const historyList = document.getElementById('historyList');
+    const fracBtn = document.getElementById('fracBtn');
+    
+    const eqPanel = document.getElementById('eqPanel');
+    const timePanel = document.getElementById('timePanel');
+    const eqModeBtn = document.getElementById('eqModeBtn');
+    const timeModeBtn = document.getElementById('timeModeBtn');
+
+    let historyData = JSON.parse(localStorage.getItem('calc_history') || '[]');
+    let fractionStep = 0;
+    let currentMode = null;
+
+    window.onload = function() {
+        inputField.value = localStorage.getItem('calc_input') || '';
+        loadConditions();
+        renderHistory();
+    };
+
+    function saveData() {
+        localStorage.setItem('calc_input', inputField.value);
+    }
+
+    function append(val) {
+        const start = inputField.selectionStart;
+        const end = inputField.selectionEnd;
+        const valStr = inputField.value;
+        inputField.value = valStr.substring(0, start) + val + valStr.substring(end);
+        inputField.setSelectionRange(start + val.length, start + val.length);
+        inputField.focus();
+        saveData();
+    }
+
+    function toggleMode(mode) {
+        if (currentMode === mode) {
+            currentMode = null;
+            eqPanel.classList.remove('active');
+            timePanel.classList.remove('active');
+            eqModeBtn.classList.remove('active-mode');
+            timeModeBtn.classList.remove('active-mode');
+        } else {
+            currentMode = mode;
+            eqPanel.classList.toggle('active', mode === 'eq');
+            timePanel.classList.toggle('active', mode === 'time');
+            eqModeBtn.classList.toggle('active-mode', mode === 'eq');
+            timeModeBtn.classList.toggle('active-mode', mode === 'time');
+        }
+    }
+
+    function handleFractionStep() {
+        const start = inputField.selectionStart;
+        const end = inputField.selectionEnd;
+        const valStr = inputField.value;
+
+        if (fractionStep === 0) {
+            const template = '(/)';
+            inputField.value = valStr.substring(0, start) + template + valStr.substring(end);
+            const newPos = start + 2;
+            inputField.setSelectionRange(newPos, newPos);
+            
+            fracBtn.innerText = '分の';
+            fractionStep = 1;
+        } else if (fractionStep === 1) {
+            const currentPos = inputField.selectionStart;
+            const openIdx = inputField.value.lastIndexOf('(', currentPos);
+            if (openIdx !== -1) {
+                inputField.setSelectionRange(openIdx + 1, openIdx + 1);
+            }
+            
+            fracBtn.innerText = '完了';
+            fractionStep = 2;
+        } else if (fractionStep === 2) {
+            const closeIdx = inputField.value.indexOf(')', inputField.selectionStart);
+            if (closeIdx !== -1) {
+                inputField.setSelectionRange(closeIdx + 1, closeIdx + 1);
+            } else {
+                inputField.setSelectionRange(inputField.value.length, inputField.value.length);
+            }
+            
+            fracBtn.innerText = '分数';
+            fractionStep = 0;
+        }
+
+        inputField.focus();
+        saveData();
+    }
+
+    function moveCursor(direction) {
+        const pos = inputField.selectionStart;
+        const newPos = Math.max(0, Math.min(inputField.value.length, pos + direction));
+        inputField.setSelectionRange(newPos, newPos);
+        inputField.focus();
+    }
+
+    function clearAll() {
+        inputField.value = '';
+        resultField.innerText = '';
+        fractionStep = 0;
+        fracBtn.innerText = '分数';
+        saveData();
+    }
+
+    function backspace() {
+        const start = inputField.selectionStart;
+        const end = inputField.selectionEnd;
+        const valStr = inputField.value;
+
+        if (start !== end) {
+            inputField.value = valStr.substring(0, start) + valStr.substring(end);
+            inputField.setSelectionRange(start, start);
+        } else if (start > 0) {
+            inputField.value = valStr.substring(0, start - 1) + valStr.substring(start);
+            inputField.setSelectionRange(start - 1, start - 1);
+        }
+        saveData();
+    }
+
+    function addCondition(initialVal = '') {
+        const div = document.createElement('div');
+        div.className = 'condition-item';
+        
+        const input = document.createElement('input');
+        input.type = 'text';
+        input.value = initialVal;
+        input.placeholder = '条件';
+        
+        input.addEventListener('keydown', function(e) {
+            if (e.key === 'Enter') {
+                input.blur();
+                saveConditions();
+            }
+        });
+        
+        input.addEventListener('input', saveConditions);
+
+        const delBtn = document.createElement('button');
+        delBtn.className = 'btn-small btn-del';
+        delBtn.innerText = '×';
+        delBtn.onclick = function() {
+            div.remove();
+            saveConditions();
+        };
+
+        div.appendChild(input);
+        div.appendChild(delBtn);
+        conditionList.appendChild(div);
+        saveConditions();
+    }
+
+    function saveConditions() {
+        let conds = [];
+        document.querySelectorAll('.condition-item input').forEach(input => {
+            if (input.value.trim()) conds.push(input.value.trim());
+        });
+        localStorage.setItem('calc_conditions', JSON.stringify(conds));
+    }
+
+    function loadConditions() {
+        let conds = JSON.parse(localStorage.getItem('calc_conditions') || '[]');
+        conds.forEach(c => addCondition(c));
+    }
+
+    function calculate() {
+        let rawInput = inputField.value;
+        if (!rawInput) return;
+
+        try {
+            let processed = rawInput.replace(/(\d+(\.\d+)?)%/g, '($1/100)');
+            
+            // 時間の計算用置換（「時」「分」「秒」を正しく秒数または分数に変換する）
+            // 例: 7時30分 -> (7 * 60 + 30) 分
+            processed = processed.replace(/(\d+)\s*時/g, '($1 * 60)');
+            processed = processed.replace(/(\d+)\s*分/g, '+ ($1)');
+            processed = processed.replace(/(\d+)\s*秒/g, '+ ($1 / 60)');
+
+            // 調整: 「+ (+30)」のような形になったときのケア（不要なプラスの連続を調整）
+            processed = processed.replace(/\+\s*\+\s*/g, '+ ');
+
+            let conditions = [];
+            document.querySelectorAll('.condition-item input').forEach(input => {
+                if (input.value.trim()) conditions.push(input.value.trim());
+            });
+
+            let resText = "";
+            if (processed.includes('=')) {
+                resText = solveEq(processed, conditions);
+            } else {
+                const result = math.evaluate(processed);
+                
+                // 「時」「分」「秒」が含まれていた場合は「〇時間〇分〇秒」にフォーマット
+                if (rawInput.includes('時') || rawInput.includes('分') || rawInput.includes('秒')) {
+                    resText = formatTime(result);
+                } else {
+                    const fraction = math.fraction(result);
+                    resText = formatFraction(fraction);
+                }
+            }
+
+            resultField.innerText = "結果: " + resText;
+            addHistory(rawInput + " = " + resText);
+        } catch (e) {
+            resultField.innerText = "エラー: 正しく入力しろカス";
+        }
+    }
+
+    // 分単位の数値を「〇時間〇分〇秒」に正しく変換する関数
+    function formatTime(totalMinutes) {
+        let totalSeconds = Math.round(totalMinutes * 60);
+        let hours = Math.floor(totalSeconds / 3600);
+        let minutes = Math.floor((totalSeconds % 3600) / 60);
+        let seconds = totalSeconds % 60;
+
+        let parts = [];
+        if (hours > 0) parts.push(hours + "時間");
+        if (minutes > 0 || (hours === 0 && seconds === 0)) parts.push(minutes + "分");
+        if (seconds > 0) parts.push(seconds + "秒");
+
+        return parts.join('');
+    }
+
+    function solveEq(input, conditions) {
+        let evalInput = input;
+        conditions.forEach(cond => {
+            if (cond.includes('=')) {
+                const [varName, val] = cond.split('=').map(s => s.trim());
+                const regex = new RegExp(`\\b${varName}\\b`, 'g');
+                evalInput = evalInput.replace(regex, `(${val})`);
+            }
+        });
+
+        const sides = evalInput.split('=');
+        if (sides.length !== 2) throw new Error();
+        
+        const eq = `(${sides[0]}) - (${sides[1]})`;
+        
+        const b = math.evaluate(eq, {x: 0});
+        const a_plus_b = math.evaluate(eq, {x: 1});
+        const a = a_plus_b - b;
+
+        if (a === 0) {
+            return (b === 0) ? "解は無数" : "解なし";
+        } else {
+            const xVal = math.divide(math.multiply(b, -1), a);
+            const fraction = math.fraction(xVal);
+            return "x = " + formatFraction(fraction);
+        }
+    }
+
+    function formatFraction(f) {
+        if (f.d === 1) return f.s * f.n;
+        return (f.s < 0 ? "-" : "") + f.n + "/" + f.d;
+    }
+
+    function toggleHistory() {
+        const modal = document.getElementById('historyModal');
+        modal.style.display = modal.style.display === 'flex' ? 'none' : 'flex';
+    }
+
+    function addHistory(text) {
+        historyData.unshift(text);
+        if (historyData.length > 20) historyData.pop();
+        localStorage.setItem('calc_history', JSON.stringify(historyData));
+        renderHistory();
+    }
+
+    function renderHistory() {
+        if (historyData.length === 0) {
+            historyList.innerHTML = '<div class="history-item" style="color:#888; text-align:center;">履歴はありません</div>';
+            return;
+        }
+        historyList.innerHTML = historyData.map(item => `<div class="history-item">${item}</div>`).join('');
+    }
+
+    function clearHistory() {
+        historyData = [];
+        localStorage.removeItem('calc_history');
+        renderHistory();
+    }
+</script>
+
+</body>
+</html>
