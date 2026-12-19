@@ -11,11 +11,14 @@
         .main-container { display: flex; gap: 15px; position: relative; }
 
         /* 条件エリア */
-        .condition-card { background: #fff; padding: 20px; border-radius: 20px; box-shadow: 0 10px 30px rgba(0,0,0,0.1); width: 220px; display: flex; flex-direction: column; }
-        .condition-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; font-weight: bold; color: #333; }
+        .condition-card { background: #fff; padding: 20px; border-radius: 20px; box-shadow: 0 10px 30px rgba(0,0,0,0.1); width: 260px; display: flex; flex-direction: column; }
+        .condition-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; font-weight: bold; color: #333; }
         .condition-list { flex-grow: 1; overflow-y: auto; max-height: 300px; display: flex; flex-direction: column; gap: 8px; margin-bottom: 10px; }
-        .condition-item { display: flex; justify-content: space-between; align-items: center; background: #f8f9fa; padding: 8px 12px; border-radius: 8px; border: 1px solid #ddd; }
-        .condition-item input { border: none; background: transparent; font-size: 1rem; width: 120px; outline: none; }
+        
+        .condition-item { display: flex; align-items: center; justify-content: space-between; background: #f8f9fa; padding: 8px 10px; border-radius: 10px; border: 1px solid #e0e0e0; gap: 6px; }
+        .condition-item input { border: 1px solid #ccc; background: #fff; font-size: 1rem; width: 75px; padding: 6px; border-radius: 6px; outline: none; text-align: center; transition: 0.2s; }
+        .condition-item input:focus { border-color: #1a73e8; box-shadow: 0 0 0 2px rgba(26,115,232,0.1); }
+        .condition-item span { font-weight: bold; color: #555; font-size: 1.1rem; }
         
         .btn-small { padding: 5px 10px; font-size: 0.9rem; border: none; border-radius: 6px; cursor: pointer; }
         .btn-add { background: #1a73e8; color: white; }
@@ -39,6 +42,8 @@
         .sub-grid.active { display: grid; }
         .sub-grid button { padding: 8px; font-size: 0.9rem; background: #e8f0fe; color: #1967d2; border: none; border-radius: 6px; cursor: pointer; transition: 0.2s; }
         .sub-grid button:hover { background: #d2e3fc; }
+        .sub-grid .btn-calc-action { background: #1a73e8; color: white; font-weight: bold; }
+        .sub-grid .btn-calc-action:hover { background: #1557b0; }
 
         .grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
         button { padding: 15px; font-size: 1.1rem; border: none; border-radius: 10px; background: #f8f9fa; cursor: pointer; transition: 0.2s; }
@@ -88,7 +93,7 @@
         <div id="eqPanel" class="sub-grid">
             <button onclick="append('x')">x</button>
             <button onclick="append('y')">y</button>
-            <button onclick="append('=')">=</button>
+            <button class="btn-calc-action" onclick="calculate()">計算</button>
         </div>
 
         <!-- 時間モード用パネル -->
@@ -129,11 +134,11 @@
             <button class="btn-special" id="fracBtn" onclick="handleFractionStep()">分数</button>
             <button class="btn-op" onclick="append('=')">=</button>
 
-            <!-- 6行目: ← → ボタン -->
+            <!-- 6行目: ←, →, (, ) ボタン -->
             <button class="btn-special" onclick="moveCursor(-1)">←</button>
             <button class="btn-special" onclick="moveCursor(1)">→</button>
-            <!-- 計算ボタン -->
-            <button class="btn-action" style="grid-column: span 2;" onclick="calculate()">計算</button>
+            <button class="btn-special" onclick="append('(')">(</button>
+            <button class="btn-special" onclick="append(')')">)</button>
 
             <!-- 7行目: モード切り替えハーフボタン -->
             <button class="btn-mode" id="eqModeBtn" style="grid-column: span 2;" onclick="toggleMode('eq')">方程式</button>
@@ -182,6 +187,11 @@
     }
 
     function append(val) {
+        if (val === '=' && currentMode !== 'eq') {
+            handleEquals();
+            return;
+        }
+
         const start = inputField.selectionStart;
         const end = inputField.selectionEnd;
         const valStr = inputField.value;
@@ -189,6 +199,14 @@
         inputField.setSelectionRange(start + val.length, start + val.length);
         inputField.focus();
         saveData();
+    }
+
+    function handleEquals() {
+        if (currentMode === 'eq') {
+            append('=');
+        } else {
+            calculate();
+        }
     }
 
     function toggleMode(mode) {
@@ -275,23 +293,30 @@
         saveData();
     }
 
-    function addCondition(initialVal = '') {
+    function addCondition(leftVal = '', rightVal = '') {
         const div = document.createElement('div');
         div.className = 'condition-item';
         
-        const input = document.createElement('input');
-        input.type = 'text';
-        input.value = initialVal;
-        input.placeholder = '条件';
+        const leftInput = document.createElement('input');
+        leftInput.type = 'text';
+        leftInput.value = leftVal;
+
+        const eqSpan = document.createElement('span');
+        eqSpan.innerText = '=';
+
+        const rightInput = document.createElement('input');
+        rightInput.type = 'text';
+        rightInput.value = rightVal;
         
-        input.addEventListener('keydown', function(e) {
-            if (e.key === 'Enter') {
-                input.blur();
-                saveConditions();
-            }
+        [leftInput, rightInput].forEach(input => {
+            input.addEventListener('keydown', function(e) {
+                if (e.key === 'Enter') {
+                    input.blur();
+                    saveConditions();
+                }
+            });
+            input.addEventListener('input', saveConditions);
         });
-        
-        input.addEventListener('input', saveConditions);
 
         const delBtn = document.createElement('button');
         delBtn.className = 'btn-small btn-del';
@@ -301,7 +326,9 @@
             saveConditions();
         };
 
-        div.appendChild(input);
+        div.appendChild(leftInput);
+        div.appendChild(eqSpan);
+        div.appendChild(rightInput);
         div.appendChild(delBtn);
         conditionList.appendChild(div);
         saveConditions();
@@ -309,15 +336,20 @@
 
     function saveConditions() {
         let conds = [];
-        document.querySelectorAll('.condition-item input').forEach(input => {
-            if (input.value.trim()) conds.push(input.value.trim());
+        document.querySelectorAll('.condition-item').forEach(item => {
+            const inputs = item.querySelectorAll('input');
+            const left = inputs[0].value.trim();
+            const right = inputs[1].value.trim();
+            if (left || right) {
+                conds.push({ left, right });
+            }
         });
         localStorage.setItem('calc_conditions', JSON.stringify(conds));
     }
 
     function loadConditions() {
         let conds = JSON.parse(localStorage.getItem('calc_conditions') || '[]');
-        conds.forEach(c => addCondition(c));
+        conds.forEach(c => addCondition(c.left, c.right));
     }
 
     function calculate() {
@@ -327,18 +359,18 @@
         try {
             let processed = rawInput.replace(/(\d+(\.\d+)?)%/g, '($1/100)');
             
-            // 時間の計算用置換（「時」「分」「秒」を正しく秒数または分数に変換する）
-            // 例: 7時30分 -> (7 * 60 + 30) 分
-            processed = processed.replace(/(\d+)\s*時/g, '($1 * 60)');
-            processed = processed.replace(/(\d+)\s*分/g, '+ ($1)');
-            processed = processed.replace(/(\d+)\s*秒/g, '+ ($1 / 60)');
-
-            // 調整: 「+ (+30)」のような形になったときのケア（不要なプラスの連続を調整）
-            processed = processed.replace(/\+\s*\+\s*/g, '+ ');
+            processed = processed.replace(/(-?\d+)\s*時/g, '($1 * 3600)');
+            processed = processed.replace(/(-?\d+)\s*分/g, '+ ($1 * 60)');
+            processed = processed.replace(/(-?\d+)\s*秒/g, '+ ($1)');
 
             let conditions = [];
-            document.querySelectorAll('.condition-item input').forEach(input => {
-                if (input.value.trim()) conditions.push(input.value.trim());
+            document.querySelectorAll('.condition-item').forEach(item => {
+                const inputs = item.querySelectorAll('input');
+                const left = inputs[0].value.trim();
+                const right = inputs[1].value.trim();
+                if (left && right) {
+                    conditions.push({ left, right });
+                }
             });
 
             let resText = "";
@@ -347,7 +379,6 @@
             } else {
                 const result = math.evaluate(processed);
                 
-                // 「時」「分」「秒」が含まれていた場合は「〇時間〇分〇秒」にフォーマット
                 if (rawInput.includes('時') || rawInput.includes('分') || rawInput.includes('秒')) {
                     resText = formatTime(result);
                 } else {
@@ -359,33 +390,32 @@
             resultField.innerText = "結果: " + resText;
             addHistory(rawInput + " = " + resText);
         } catch (e) {
-            resultField.innerText = "エラー: 正しく入力しろカス";
+            resultField.innerText = "エラーが起きたよーーーん！";
         }
     }
 
-    // 分単位の数値を「〇時間〇分〇秒」に正しく変換する関数
-    function formatTime(totalMinutes) {
-        let totalSeconds = Math.round(totalMinutes * 60);
+    function formatTime(totalSecondsNum) {
+        let totalSeconds = Math.round(totalSecondsNum);
+        let sign = totalSeconds < 0 ? "-" : "";
+        totalSeconds = Math.abs(totalSeconds);
+
         let hours = Math.floor(totalSeconds / 3600);
         let minutes = Math.floor((totalSeconds % 3600) / 60);
         let seconds = totalSeconds % 60;
 
         let parts = [];
-        if (hours > 0) parts.push(hours + "時間");
-        if (minutes > 0 || (hours === 0 && seconds === 0)) parts.push(minutes + "分");
+        if (hours > 0) parts.push(hours + "時");
+        if (minutes > 0 || (hours === 0 && seconds === 0 && parts.length === 0)) parts.push(minutes + "分");
         if (seconds > 0) parts.push(seconds + "秒");
 
-        return parts.join('');
+        return sign + parts.join('');
     }
 
     function solveEq(input, conditions) {
         let evalInput = input;
         conditions.forEach(cond => {
-            if (cond.includes('=')) {
-                const [varName, val] = cond.split('=').map(s => s.trim());
-                const regex = new RegExp(`\\b${varName}\\b`, 'g');
-                evalInput = evalInput.replace(regex, `(${val})`);
-            }
+            const regexLeft = new RegExp(`\\b${cond.left}\\b`, 'g');
+            evalInput = evalInput.replace(regexLeft, `(${cond.right})`);
         });
 
         const sides = evalInput.split('=');
@@ -393,8 +423,8 @@
         
         const eq = `(${sides[0]}) - (${sides[1]})`;
         
-        const b = math.evaluate(eq, {x: 0});
-        const a_plus_b = math.evaluate(eq, {x: 1});
+        const b = math.evaluate(eq, {x: 0, y: 0});
+        const a_plus_b = math.evaluate(eq, {x: 1, y: 0});
         const a = a_plus_b - b;
 
         if (a === 0) {
